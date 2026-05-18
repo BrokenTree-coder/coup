@@ -1,0 +1,32 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    container_name: coup_backend
+    ports:
+      - "3001:3001"
+    # O Compose lê .env local e joga para dentro do contêiner
+    env_file:
+      - ./backend/.env
+    networks:
+      - coup-network
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: coup_frontend
+    ports:
+      - "3000:3000"
+    environment:
+      # Diz ao React para procurar o backend na rede local do PC
+      - NEXT_PUBLIC_SOCKET_URL=http://localhost:3001
+    depends_on:
+      - backend
+    networks:
+      - coup-network
+    restart: unless-stopped
+
+networks:
+  coup-network:
+    driver: bridge

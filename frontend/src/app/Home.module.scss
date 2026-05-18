@@ -1,0 +1,581 @@
+.mainContainer {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  padding: 20px;
+  background-color: #121212;
+  background-image: radial-gradient(circle at center, #2a2a2a 0%, #121212 100%);
+}
+
+.heroSection {
+  text-align: center;
+  margin-bottom: 40px;
+  
+  .gameTitle {
+    font-size: 4rem;
+    letter-spacing: 10px;
+    color: #e0e0e0;
+    margin: 0;
+    text-transform: uppercase;
+  }
+  
+  .subtitle {
+    color: #888;
+    font-style: italic;
+    font-size: 1.2rem;
+  }
+}
+
+.card {
+  background: rgba(30, 30, 30, 0.8);
+  backdrop-filter: blur(10px);
+  padding: 40px;
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  width: 100%;
+  max-width: 450px;
+  border: 1px solid #333;
+  margin: 0 auto;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  animation: fadeIn 0.3s ease-in-out;
+
+  h2 {
+    text-align: center;
+    color: #fff;
+    margin-bottom: 10px;
+  }
+
+  p {
+    text-align: center;
+    color: #aaa;
+  }
+
+  input {
+    padding: 15px;
+    border-radius: 8px;
+    border: 1px solid #444;
+    background: #1a1a1a;
+    color: white;
+    font-size: 1.1rem;
+    text-align: center;
+    outline: none;
+
+    &:focus {
+      border-color: #ffd700;
+    }
+  }
+}
+
+.buttonGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+// O Mixin (molde) que criamos
+@mixin base-button {
+  padding: 7px 12px;
+  font-size: 0.9rem;
+  border: none;
+  border-radius: 8px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+// Classes puras utilizando o molde
+.primaryBtn {
+  @include base-button;
+  background-color: #ffd700;
+  color: #000;
+  
+  &:hover { background-color: #ffea00; transform: translateY(-2px); }
+}
+
+.secondaryBtn {
+  @include base-button;
+  background-color: #333;
+  color: #fff;
+  
+  &:hover { background-color: #444; transform: translateY(-2px); }
+}
+
+.backBtn {
+  @include base-button;
+  background: none;
+  color: #888;
+  padding: 10px;
+  font-size: 0.9rem;
+  
+  &:hover { color: #fff; }
+}
+
+.startBtn {
+  @include base-button;
+  background-color: #ff4757;
+  color: white;
+  margin-top: 20px;
+
+  &:hover { background-color: #ff6b81; }
+}
+
+
+/* --- O ESCUDO DA CONDESSA --- */
+.condessaBtn {
+  @include base-button;
+  background-color: #00796b; // Teal elegante para o escudo protetor
+  color: white;
+  border: 1px solid #00eafe; // Uma borda sutil brilhante para dar destaque
+
+  &:hover { 
+    background-color: #009688; // Clareia levemente no hover
+    transform: translateY(-2px);
+    box-shadow: 0 0 15px rgba(0, 234, 254, 0.4); // Efeito de brilho mágico do escudo
+  }
+}
+
+
+.playerList {
+  list-style: none;
+  padding: 0;
+  background: #111;
+  border-radius: 8px;
+  overflow: hidden;
+
+  li {
+    padding: 12px 20px;
+    border-bottom: 1px solid #222;
+    color: #ccc;
+
+    &:last-child { border-bottom: none; }
+  }
+}
+
+.highlight {
+  color: #ffd700;
+  letter-spacing: 2px;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+
+/* --- TABELA DO HALL DA FAMA --- */
+.rankingTable {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 15px 0;
+  font-size: 1rem;
+  background: rgba(0, 0, 0, 0.4);
+  border-radius: 8px;
+  overflow: hidden;
+
+  th, td {
+    padding: 12px 15px;
+    text-align: center;
+  }
+
+  th {
+    background-color: #1a1a1a;
+    color: #ffd700; // Dourado para o cabeçalho
+    font-weight: bold;
+    text-transform: uppercase;
+    font-size: 0.85rem;
+    letter-spacing: 1px;
+    border-bottom: 2px solid #333;
+  }
+
+  tr {
+    border-bottom: 1px solid #222;
+    transition: background 0.2s;
+
+    &:last-child {
+      border-bottom: none;
+    }
+
+    &:hover {
+      background: rgba(255, 215, 0, 0.05); // Brilho dourado sutil no hover da linha
+    }
+  }
+
+  // Estilos de destaque para o Top 3
+  tbody tr:nth-child(1) { color: #ffd700; font-weight: bold; font-size: 1.1rem; } // 1º Lugar Gold
+  tbody tr:nth-child(2) { color: #dfdfdf; } // 2º Lugar Silver
+  tbody tr:nth-child(3) { color: #cd7f32; } // 3º Lugar Bronze
+
+  .playerNameCell {
+    text-align: left;
+    font-weight: 500;
+  }
+
+  .victoryCell {
+    font-weight: bold;
+  }
+}
+
+// --- ESTRUTURA DO VIRTUAL TABLETOP (VTT) ---
+
+.vttLayout {
+  display: flex;
+  width: 100vw;
+  height: 100vh;
+  background-color: #0d0d0d;
+}
+
+/* --- A MESA --- */
+.tableArea {
+  flex: 1; // Ocupa todo o espaço restante
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+}
+
+.tableFelt {
+  position: absolute;
+  width: 70%;
+  height: 70%;
+  background: radial-gradient(circle, #2c4c3b 0%, #1a2e24 100%); // Verde feltro de mesa de jogo
+  border-radius: 50%; // Deixa a mesa redonda
+  border: 10px solid #3a2e20; // Borda de madeira
+  box-shadow: inset 0 0 50px rgba(0,0,0,0.5), 0 10px 30px rgba(0,0,0,0.8);
+}
+
+.centerStage {
+  position: absolute;
+  z-index: 10;
+  background: rgba(0, 0, 0, 0.85);
+  padding: 20px 40px;
+  border-radius: 12px;
+  border: 2px solid #ff4757;
+  text-align: center;
+  backdrop-filter: blur(5px);
+  
+  h4 { color: #ff4757; margin-top: 0; }
+  .waitingText { color: #ffd700; font-style: italic; }
+}
+
+/* --- OS JOGADORES (Trigonometria aplicada) --- */
+.playerSeat {
+  position: absolute;
+  transform: translate(-50%, -50%); 
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center; // Mantém a âncora perfeitamente fixa no centro
+  z-index: 5;
+  transition: all 0.3s ease;
+}
+
+
+/* Elementos flutuantes para não alterar o tamanho central da div mãe */
+.myFloatingCards {
+  position: absolute;
+  bottom: 100%; // Começa da linha superior do nome para cima
+  margin-bottom: 12px; // Distância entre as cartas e o nome
+  display: flex;
+  gap: 10px;
+}
+
+.myFloatingButtons {
+  position: absolute;
+  top: 100%; // Começa da linha inferior do nome para baixo
+  margin-top: 10px; // Distância entre os botões e o nome
+  display: flex;
+  flex-direction: column; // Muda a direção principal para empilhar as linhas
+  align-items: center;    // Centraliza as linhas
+  gap: 8px;
+  width: max-content; // Força os botões a ficarem numa linha só
+
+  /* Trazendo de volta o estilo dos botões de ação! */
+  button {
+    padding: 8px 15px;
+    border: none;
+    border-radius: 5px;
+    background: #ffd700; // Dourado do Coup
+    color: #000;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s;
+    
+    &:hover { 
+      filter: brightness(1.2); 
+      transform: translateY(-2px);
+    }
+  }
+}
+
+
+/* --- ORGANIZAÇÃO DAS LINHAS DE AÇÃO --- */
+.actionRowsContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+
+.actionRow {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+/* --- BOTÕES ESPECÍFICOS DE INFLUÊNCIA --- */
+.myFloatingButtons button.dukeBtn {
+  background: #6a1b9a; // Roxo (cor clássica associada ao Duque/Nobreza)
+  color: #fff;
+  border: 1px solid #ffd700;
+  padding: 7px 12px;
+  font-size: 0.9rem;
+
+  &:hover { background: #8e24aa; }
+}
+
+.myFloatingButtons button.assassinBtn {
+  background: #111; // Fundo muito escuro
+  color: #ff4757; // Letras vermelhas como sangue
+  border: 1px solid #ff4757;
+  padding: 7px 12px;
+  font-size: 0.9rem;
+
+  &:hover { background: #2a0000; }
+}
+
+/* --- O NAVIO DO CAPITÃO --- */
+.capitaoBtn, 
+.myFloatingButtons button.capitaoBtn {
+  @include base-button;
+  background-color: #0277bd; // Azul oceano/marinho
+  color: white;
+  border: 1px solid #81d4fa;
+  padding: 7px 12px;
+  font-size: 0.9rem;
+
+  &:hover {
+    background-color: #01579b;
+    transform: translateY(-2px);
+    box-shadow: 0 0 15px rgba(129, 212, 250, 0.4);
+  }
+}
+
+/* --- A DIPLOMACIA DO EMBAIXADOR --- */
+.embaixadorBtn,
+.myFloatingButtons button.embaixadorBtn {
+  @include base-button;
+  background-color: #558b2f; // Verde musgo diplomático
+  color: white;
+  border: 1px solid #c5e1a5;
+  padding: 7px 12px;
+  font-size: 0.9rem;
+
+  &:hover {
+    background-color: #33691e;
+    transform: translateY(-2px);
+    box-shadow: 0 0 15px rgba(197, 225, 165, 0.4);
+  }
+}
+
+
+.seatInfo {
+  background: #1a1a1a;
+  border: 2px solid #555;
+  padding: 10px 20px;
+  border-radius: 8px;
+  text-align: center;
+  color: #fff;
+  min-width: 120px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+
+  &:hover { border-color: #ffd700; }
+}
+
+.selectedTarget .seatInfo {
+  border-color: #ff4757;
+  background: rgba(255, 71, 87, 0.2);
+}
+
+.deadPlayer {
+  opacity: 0.3;
+  pointer-events: none;
+  filter: grayscale(100%);
+}
+
+.turnIndicator {
+  color: #ffd700;
+  font-weight: bold;
+  font-size: 0.9rem;
+  margin-top: 5px;
+  animation: pulse 1.5s infinite;
+}
+
+/* --- ÁREA PRIVADA (Suas Cartas e Botões) --- */
+
+.playingCard {
+    background: #222;
+    border: 2px solid #ffd700;
+    border-radius: 6px;
+    padding: 10px; // Reduzido um pouco o padding para focar na imagem
+    font-weight: bold;
+    color: #ffd700;
+    text-align: center;
+    
+    /* regras para alinhar imagem e texto */
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    transition: transform 0.2s; // Efeito hover suave
+    
+    &:hover {
+      transform: translateY(-5px);
+    }
+  }
+
+/* --- O CHAT LATERAL --- */
+.chatSidebar {
+  width: 300px;
+  background: #111;
+  border-left: 2px solid #333;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  box-shadow: -5px 0 20px rgba(0,0,0,0.5);
+
+  h3 { color: #fff; margin-top: 0; margin-bottom: 20px; border-bottom: 1px solid #333; padding-bottom: 10px; }
+}
+
+.logContainer {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.logEntry {
+  background: #222;
+  color: #ccc;
+  padding: 10px;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  border-left: 3px solid #ffd700;
+  animation: slideInRight 0.3s ease;
+}
+
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+
+// --- SISTEMA DE NOTIFICAÇÕES PRIVADAS (TOAST) ---
+
+.notificationToast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(20, 20, 20, 0.95);
+  color: #fff;
+  padding: 15px 30px;
+  border-radius: 8px;
+  border-bottom: 4px solid #ff4757; // Vermelho/Alerta para diferenciar das ações públicas
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);
+  z-index: 1000;
+  
+  /* Sincronizado com os 4 segundos do setTimeout do React */
+  animation: toastFlow 4s ease-in-out forwards; 
+  
+  text-align: center;
+  font-weight: bold;
+  font-size: 1.1rem;
+  letter-spacing: 0.5px;
+}
+
+@keyframes toastFlow {
+  0%   { top: -80px; opacity: 0; }
+  10%  { top: 20px; opacity: 1; }
+  85%  { top: 20px; opacity: 1; }
+  100% { top: -80px; opacity: 0; }
+}
+
+
+// --- CEMITÉRIO PÚBLICO DA MESA ---
+
+.publicGraveyard {
+  position: absolute;
+  top: 35%; // Posicionado um pouco acima do centro exato para não colidir com o centerStage
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 2;
+  pointer-events: none; // Evita interceptar cliques na mesa
+  width: 50%;
+
+  h5 {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.3);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+}
+
+.graveyardCards {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap; // A MÁGICA AQUI: Permite que as cartas formem múltiplas linhas!
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+
+.deadCard {
+  background: #2a1111; 
+  border: 1px dashed #ff4757;
+  border-radius: 4px;
+  padding: 4px; // Padding mais espremido
+  font-size: 0.65rem; // Fonte bem menor
+  font-weight: bold;
+  color: #ff4757;
+  text-decoration: line-through; 
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+  animation: fadeIn 0.4s ease-out;
+  
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  filter: grayscale(80%) sepia(50%) hue-rotate(300deg);
+}
+
+/* --- GRIDS DE CARTAS (Menus Centrais) --- */
+.cards {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap; // Isso impede que as cartas saiam da tela, forçando a ir para a linha de baixo!
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+
+/* --- MINIATURAS DAS CARTAS --- */
+.cardThumb {
+  width: 60px; /* Largura da miniatura - ajuste conforme o tamanho ideal para sua tela */
+  height: auto;
+  border-radius: 4px;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.8);
+  object-fit: cover;
+}

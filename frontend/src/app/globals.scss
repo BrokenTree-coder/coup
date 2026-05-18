@@ -1,0 +1,12 @@
+// src/app/globals.scss
+* {
+  box-sizing: border-box;
+  padding: 0;
+  margin: 0;
+}
+
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  background-color: #1a1a1a; // Um fundo escuro estiloso para o jogo
+  color: #ffffff;
+}

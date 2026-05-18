@@ -1,0 +1,96 @@
+# 🎭 Coup Online - Multiplayer Web Game
+
+Uma implementação completa, em tempo real e baseada na web do clássico jogo de cartas de dedução e blefe, "Coup". Construído com uma arquitetura moderna orientada a eventos e microsserviços conteinerizados.
+
+## 🚀 Visão Geral do Projeto
+
+Este projeto é uma aplicação *Full-Stack* projetada para suportar múltiplas salas de jogo simultâneas com comunicação bidirecional em tempo real. A arquitetura de rede foi desenvolvida para garantir sincronia perfeita de estados entre dezenas de jogadores, resolvendo ações, contestações e bloqueios instantaneamente.
+
+### ✨ Principais Funcionalidades
+
+* **Virtual Tabletop (VTT) em Tempo Real:** Motor de jogo customizado via WebSockets para resolução instantânea de ações (Assassinar, Roubar, Taxar, etc.).
+* **Sistema Dinâmico de Salas:** Criação de lobbies isolados com um *Garbage Collector* autônomo que destrói as instâncias na memória quando as salas são abandonadas, prevenindo *memory leaks*.
+* **Persistência Global (Hall da Fama):** Registro de vitórias no MongoDB Atlas, com sistema de ranking atualizado em tempo real utilizando queries otimizadas.
+* **Resiliência a Desconexões:** Tratamento automático de quedas de rede e reconexões contínuas sem quebrar o estado público da mesa.
+
+---
+
+## 🛠️ Stack Tecnológica
+
+**Front-end (Client):**
+
+* [Next.js](https://nextjs.org/) (React) - Interface de usuário modularizada e renderização otimizada.
+* **SASS (Modules)** - Estilização isolada, fluida e com tema escuro imersivo.
+* **Socket.io-client** - Comunicação instantânea com o servidor.
+
+**Back-end (Server):**
+
+* [Node.js](https://nodejs.org/) & [Express](https://expressjs.com/) - Servidor base e rotas RESTful para a API de Ranking.
+* **Socket.io** - Gerenciador de eventos WebSocket para o fluxo de turnos.
+* **MongoDB & Mongoose** - Banco de dados NoSQL na nuvem para persistência do Hall da Fama.
+* **Arquitetura em Camadas:** Código estruturado sob o padrão de mercado (Routes, Controllers, Services, Repositories) para máxima manutenibilidade.
+
+**DevOps:**
+
+* [Docker](https://www.docker.com/) & **Docker Compose** - Orquestração de contêineres para padronização de ambientes de desenvolvimento e produção.
+
+---
+
+## ⚙️ Como Executar Localmente (Com Docker)
+
+A aplicação está totalmente conteinerizada. A maneira mais fácil de rodar o projeto é utilizando o Docker Compose, que subirá automaticamente o Front-end e o Back-end em uma rede isolada.
+
+### Pré-requisitos
+
+* [Docker](https://docs.docker.com/get-docker/) e Docker Compose instalados.
+* Um cluster gratuito no MongoDB Atlas (ou MongoDB local).
+
+### Passo a Passo
+
+1. **Clone o repositório:**
+
+   ```bash
+   git clone [https://github.com/SEU_USUARIO/NOME_DO_REPOSITORIO.git](https://github.com/SEU_USUARIO/NOME_DO_REPOSITORIO.git)
+   cd NOME_DO_REPOSITORIO
+   ```
+
+2. **Configure as Variáveis de Ambiente:**
+
+   Crie um arquivo `.env` na pasta `/backend` contendo a chave do seu banco de dados:
+
+   ```env
+   PORT=3001
+   MONGO_URI=mongodb+srv://<usuario>:<senha>@cluster0.xxxxx.mongodb.net/coup_game?retryWrites=true&w=majority
+   ```
+
+3. **Suba os Contêineres:**
+
+   Na raiz do projeto (onde está o `docker-compose.yml`), execute:
+
+   ```bash
+   docker-compose up --build -d
+   ```
+
+4. **Acesse a Aplicação:**
+
+   * O Jogo (Front-end) estará disponível em: `http://localhost:3000`
+   * A API (Back-end) estará disponível em: `http://localhost:3001`
+
+---
+
+## 🛑 Comandos Úteis
+
+* **Parar a aplicação:**
+
+```bash
+  docker-compose down
+  ```
+
+* **Limpar o Ranking:** Para resetar o Hall da Fama via linha de comando, no back-end, execute:
+
+  ```bash
+  node utils/resetRanking.js
+  ```
+
+---
+**Desenvolvido por Jean Lucas de A. Lima.**

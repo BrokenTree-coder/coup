@@ -8,6 +8,6 @@ npm-debug.log*
 Dockerfile
 .dockerignore
 tests
-utils
+utils/resetRanking.js
 scripts
 *.Zone.Identifier

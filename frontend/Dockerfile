@@ -4,6 +4,7 @@ FROM node:20.19-alpine AS deps
 WORKDIR /app
 
 COPY package.json package-lock.json ./
+ENV CYPRESS_INSTALL_BINARY=0
 RUN npm ci
 
 # Estágio 2: gera o build de produção (standalone) com URLs parametrizadas

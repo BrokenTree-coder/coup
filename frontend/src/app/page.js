@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useSocket } from '@/context/SocketContext';
+import { API_URL } from '@/config/env';
 import styles from './Home.module.scss'; // Vamos criar esse arquivo de estilos a seguir
 
 export default function Home() {
@@ -223,14 +224,16 @@ export default function Home() {
 const handleFetchRanking = async () => {
     try {
       // Faz a requisição HTTP tradicional (REST) para o backend
-      const response = await fetch('http://localhost:3001/api/ranking');
+      const response = await fetch(`${API_URL}/api/ranking`, {
+        headers: { Accept: 'application/json' },
+      });
       const data = await response.json();
       
-      if (data.success) {
+      if (response.ok && data.success) {
         setRankingList(data.ranking);
         setCurrentScreen('RANKING_VIEW'); // Muda para a tela do ranking
       } else {
-        setNotification("❌ Não foi possível carregar o ranking.");
+        setNotification(`❌ ${data.message || 'Não foi possível carregar o ranking.'}`);
       }
     } catch (error) {
       console.error("Erro ao buscar ranking:", error);

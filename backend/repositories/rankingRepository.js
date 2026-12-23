@@ -9,7 +9,11 @@ async function upsertVictory(playerName) {
 }
 
 async function fetchTopPlayers(limit) {
-    return await Ranking.find().sort({ victories: -1 }).limit(limit);
+    return await Ranking.find().sort({ victories: -1 }).limit(limit).lean();
 }
 
-module.exports = { upsertVictory, fetchTopPlayers };
+async function findByName(playerName) {
+    return await Ranking.findOne({ name: playerName }).lean();
+}
+
+module.exports = { upsertVictory, fetchTopPlayers, findByName };

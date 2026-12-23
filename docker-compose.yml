@@ -1,31 +1,87 @@
 services:
+  mongo:
+    image: mongo:7.0
+    container_name: coup_mongo
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    networks:
+      - coup-network
+    restart: unless-stopped
+
   backend:
+    image: coup/backend:1.0
     build:
       context: ./backend
     container_name: coup_backend
     ports:
-      - "3001:3001"
-    # O Compose lê .env local e joga para dentro do contêiner
+      - "${BIND_HOST:-127.0.0.1}:3001:3001"
+    # Carrega backend/.env se existir (ex.: MongoDB Atlas); sem ele usa o Mongo local com volume
     env_file:
-      - ./backend/.env
+      - path: ./backend/.env
+        required: false
+    environment:
+      - PORT=3001
+      - DEFAULT_MONGO_URI=mongodb://mongo:27017/coup_game
+      - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.75"
+          memory: 256M
     networks:
       - coup-network
     restart: unless-stopped
 
   frontend:
+    image: coup/frontend:1.0
     build:
       context: ./frontend
+      args:
+        NEXT_PUBLIC_SOCKET_URL: ${NEXT_PUBLIC_SOCKET_URL:-http://localhost:3001}
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3001}
     container_name: coup_frontend
     ports:
-      - "3000:3000"
-    environment:
-      # Diz ao React para procurar o backend na rede local do PC
-      - NEXT_PUBLIC_SOCKET_URL=http://localhost:3001
+      - "${BIND_HOST:-127.0.0.1}:3000:3000"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.75"
+          memory: 256M
     networks:
       - coup-network
     restart: unless-stopped
+
+volumes:
+  mongo_data:
 
 networks:
   coup-network:

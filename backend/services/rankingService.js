@@ -18,8 +18,17 @@ async function getTopPlayers(limit = 5) {
         return await rankingRepository.fetchTopPlayers(limit);
     } catch (error) {
         console.error('[Erro no Banco] Falha ao buscar ranking:', error);
-        return [];
+        throw error;
     }
 }
 
-module.exports = { saveVictory, getTopPlayers };
+async function getPlayerRanking(playerName) {
+    try {
+        return await rankingRepository.findByName(playerName);
+    } catch (error) {
+        console.error(`[Erro no Banco] Falha ao buscar jogador ${playerName}:`, error);
+        throw error;
+    }
+}
+
+module.exports = { saveVictory, getTopPlayers, getPlayerRanking };

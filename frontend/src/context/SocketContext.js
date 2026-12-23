@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
+import { SOCKET_URL } from '@/config/env';
 
 const SocketContext = createContext();
 
@@ -10,8 +11,8 @@ export const SocketProvider = ({ children }) => {
   const [isConnected, setIsConnected] = useState(false);
 
   useEffect(() => {
-    // Conecta ao servidor Backend na porta 3001
-    const socketInstance = io('http://localhost:3001', {
+    // Conecta ao servidor Backend configurado via NEXT_PUBLIC_SOCKET_URL
+    const socketInstance = io(SOCKET_URL, {
       transports: ['websocket'],
     });
 

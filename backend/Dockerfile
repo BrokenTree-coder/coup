@@ -1,16 +1,23 @@
-# imagem oficial e leve do Node.js
-FROM node:20-alpine
+# Estágio 1: instala apenas dependências de produção de forma reproduzível
+FROM node:20.19-alpine AS deps
 
 WORKDIR /app
 
-# Copia os ficheiros de dependências primeiro (para otimizar o cache do Docker)
-COPY package*.json ./
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
 
-RUN npm install --production
+# Estágio 2: imagem final enxuta executada sem privilégios de root
+FROM node:20.19-alpine AS runner
 
-COPY . .
+WORKDIR /app
+
+ENV NODE_ENV=production
+
+COPY --from=deps --chown=node:node /app/node_modules ./node_modules
+COPY --chown=node:node . .
+
+USER node
 
 EXPOSE 3001
 
-# Comando para iniciar o servidor
-CMD ["node", "server.js"]
+ENTRYPOINT ["node", "server.js"]

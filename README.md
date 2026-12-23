@@ -43,23 +43,24 @@ A aplicação está totalmente conteinerizada. A maneira mais fácil de rodar o 
 ### Pré-requisitos
 
 * [Docker](https://docs.docker.com/get-docker/) e Docker Compose instalados.
-* Um cluster gratuito no MongoDB Atlas (ou MongoDB local).
+* *(Opcional)* Um cluster no MongoDB Atlas — caso não configure `MONGO_URI`, o Docker Compose sobe automaticamente um contêiner `mongo:7.0` com volume persistente (`mongo_data`).
 
 ### Passo a Passo
 
 1. **Clone o repositório:**
 
    ```bash
-   git clone [https://github.com/SEU_USUARIO/NOME_DO_REPOSITORIO.git](https://github.com/SEU_USUARIO/NOME_DO_REPOSITORIO.git)
+   git clone https://github.com/SEU_USUARIO/NOME_DO_REPOSITORIO.git
    cd NOME_DO_REPOSITORIO
    ```
 
-2. **Configure as Variáveis de Ambiente:**
+2. **Configure as Variáveis de Ambiente *(opcional para uso local com Docker)*:**
 
-   Crie um arquivo `.env` na pasta `/backend` contendo a chave do seu banco de dados:
+   Use os modelos [backend/.env.example](backend/.env.example) e [frontend/.env.example](frontend/.env.example). Se quiser usar MongoDB Atlas em vez do Mongo local do Compose, crie `backend/.env`:
 
    ```env
    PORT=3001
+   FRONTEND_URL=http://localhost:3000
    MONGO_URI=mongodb+srv://<usuario>:<senha>@cluster0.xxxxx.mongodb.net/coup_game?retryWrites=true&w=majority
    ```
 
@@ -68,13 +69,16 @@ A aplicação está totalmente conteinerizada. A maneira mais fácil de rodar o 
    Na raiz do projeto (onde está o `docker-compose.yml`), execute:
 
    ```bash
-   docker-compose up --build -d
+   docker compose up --build -d
    ```
 
 4. **Acesse a Aplicação:**
 
-   * O Jogo (Front-end) estará disponível em: `http://localhost:3000`
-   * A API (Back-end) estará disponível em: `http://localhost:3001`
+   * O Jogo (Front-end) estará disponível em: `http://127.0.0.1:3000`
+   * A API (Back-end) estará disponível em: `http://127.0.0.1:3001`
+   * Endpoints REST disponíveis: `GET /api/health`, `GET /api/health/ready`, `GET /api/ranking?limit=5` e `GET /api/ranking/:name`
+
+> **Nota de arquitetura (Persistência vs. Memória):** o Hall da Fama é persistido no MongoDB (via volume Docker `mongo_data` ou Atlas), sobrevivendo a reinícios e recriações de contêineres. Já o estado das salas de jogo em andamento (`rooms`) reside na memória do processo Node.js (volátil em reinícios e limitado a uma única réplica até eventual adoção de um store externo como Redis).
 
 ---
 

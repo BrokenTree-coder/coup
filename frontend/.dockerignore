@@ -9,5 +9,7 @@ npm-debug.log*
 .gitignore
 Dockerfile
 .dockerignore
+cypress
+cypress.config.*
 *Zone.Identifier
 public/**/*Zone.Identifier

@@ -2,6 +2,7 @@
 
 > **Referência:** Commit `898ef02` (`Jogo Coup 1.0`) · **Ambiente:** Linux, Node.js `v24.15.0`, Next.js `16.2.6` (Turbopack), Socket.IO `4.8.3`.
 > **Como reexecutar:**
+>
 > ```bash
 > node --expose-gc benchmarks/run_baseline.js
 > ```
@@ -97,4 +98,18 @@ Medido em `frontend/`.
 | Semântica REST (`/api/health`, `/api/ranking`, erros `400`/`404`/`500`/`503`) | Erro `500` mascarado como `200 []`, sem healthcheck nem validação | 8/8 cenários HTTP validados (`200`, `400`, `404`, `500`, `503`) | Contrato REST corrigido |
 | Diretórios vazios no backend | `dtos/`, `middlewares/`, `validators/` | `dtos/` (restam apenas DTOs) | `middlewares/` e `validators/` implementados |
 | Engine / Socket.IO (`run_baseline.js`) | `~125k` partidas/s, `220–230 ms` cenário 80 clientes | `125.595` partidas/s, `221,13 ms` cenário 80 clientes | **Sem regressão** |
+
+### Checkpoint 2 — Pós-ZIP (`tutorial-rest-auth`: JWT HS256, RBAC, DTOs & Blindagem Socket.IO)
+
+> Escopo aplicado: autenticação stateless JWT HS256 (fail-fast `JWT_SECRET >= 32 bytes`, `exp` obrigatório, `sub`/`role`), senhas com `scrypt` + salt, RBAC (`authMiddleware` `401` + `adminMiddleware` `403`) no CRUD completo do ranking, DTOs em `backend/dtos/`, autenticação no handshake Socket.IO, anti-sequestro em `reconnect_player`, IDs criptográficos (`crypto.randomBytes`), validação server-side de `blockScope` / troca do Embaixador e tela de Login/Cadastro + ações Admin no frontend.
+
+| Métrica / Aspecto | Antes (Checkpoint 1) | Após ZIP (Auth/RBAC) | Delta / Observação |
+| :--- | :---: | :---: | :--- |
+| Ciclo completo de partida (4 jog., 5 turnos + GC) | `125.595` partidas/s (`p50 0,0049 ms`) | `53.375` partidas/s (`p50 0,0120 ms`) | Trade-off esperado de `crypto.randomBytes` + validação anti-cheat (`+7 µs`/partida) |
+| Cenário Socket.IO (20 salas / 80 clientes, agora **com JWT no handshake**) | `221,13 ms` (sem auth) | `248,73 ms` (80 handshakes JWT HS256) | **~0,34 ms/cliente** de overhead para autenticação real |
+| E2E `RENDA` broadcast p/ 4 clientes (p50 / p95) | `2,77 ms` / `5,69 ms` | `2,98 ms` / `5,36 ms` | Praticamente neutro |
+| Payload médio `join_room:ack` | `406 bytes` (vazava `socketId`) | `344 bytes` (DTO sanitizado) | **-15,3%** e zero vazamento de `socketId` |
+| Bundle JS estático Frontend (raw / gzip) | `673,15 KB` / `199,08 KB` | `678,08 KB` / `200,74 KB` | Apenas **+1,66 KB gzip** para Auth + Login/Cadastro + UI Admin |
+| Diretórios vazios no backend | `dtos/` | **Nenhum (`0`)** | `dtos/userDto.js`, `rankingDto.js`, `roomDto.js` implementados |
+| Segurança & Autorização | Sem auth, `reconnect_player` sequestrável, `blockScope`/troca sem validação | JWT HS256 + RBAC + Socket auth + anti-cheat validados | **100% dos cenários de segurança aprovados** |
 

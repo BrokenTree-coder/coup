@@ -1,15 +1,21 @@
 "use client";
 
 import { useState, useEffect } from 'react';
+import { useAuth } from '@/context/AuthContext';
 import { useSocket } from '@/context/SocketContext';
 import { API_URL } from '@/config/env';
 import styles from './Home.module.scss'; // Vamos criar esse arquivo de estilos a seguir
 
 export default function Home() {
+  const { token, user, isAuthLoading, login, register, logout } = useAuth();
   const { socket } = useSocket();
   
-  // Estados para guardar as informações do jogador na jornada
-  const [playerName, setPlayerName] = useState('');
+  // Estados para autenticação (Login / Cadastro) e entrada de sala
+  const [authMode, setAuthMode] = useState('login'); // 'login' | 'register'
+  const [loginInput, setLoginInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [authError, setAuthError] = useState(null);
+  const [isSubmittingAuth, setIsSubmittingAuth] = useState(false);
   const [roomIdInput, setRoomIdInput] = useState('');
 
   // Estados da Partida (O que acontece na mesa)
@@ -58,9 +64,10 @@ export default function Home() {
     setChatLogs(prev => [...prev, { id: Date.now() + Math.random(), text: message }]);
   };
 
-  // Controle de qual tela estamos mostrando
-  // Opções: 'NAME_INPUT' -> 'ACTION_CHOICE' -> 'JOIN_INPUT' -> 'WAITING_ROOM'
-  const [currentScreen, setCurrentScreen] = useState('NAME_INPUT');
+  // Controle de qual tela estamos mostrando quando autenticado
+  // Opções: 'ACTION_CHOICE' -> 'JOIN_INPUT' -> 'WAITING_ROOM' -> 'GAME_BOARD' | 'RANKING_VIEW'
+  const [currentScreen, setCurrentScreen] = useState('ACTION_CHOICE');
+  const activeScreen = !user ? 'AUTH' : currentScreen;
 
   // Faz a notificação desaparecer sozinha após 4 segundos
   useEffect(() => {
@@ -221,17 +228,58 @@ export default function Home() {
 
   // --- FUNÇÕES DE COMUNICAÇÃO COM O SERVIDOR ---
 
-const handleFetchRanking = async () => {
+  const handleAuthSubmit = async (e) => {
+    e.preventDefault();
+    setAuthError(null);
+
+    if (!loginInput.trim() || !passwordInput) {
+      setAuthError('Preencha login e senha.');
+      return;
+    }
+
+    setIsSubmittingAuth(true);
+    const result = authMode === 'register'
+      ? await register(loginInput.trim(), passwordInput)
+      : await login(loginInput.trim(), passwordInput);
+    setIsSubmittingAuth(false);
+
+    if (result.success) {
+      setPasswordInput('');
+      setCurrentScreen('ACTION_CHOICE');
+    } else {
+      setAuthError(result.message);
+    }
+  };
+
+  const handleLogout = () => {
+    logout();
+    setCurrentRoom(null);
+    setPublicGameState(null);
+    setPrivateHand([]);
+    setRankingList([]);
+    setCurrentScreen('ACTION_CHOICE');
+  };
+
+  const handleFetchRanking = async () => {
     try {
-      // Faz a requisição HTTP tradicional (REST) para o backend
       const response = await fetch(`${API_URL}/api/ranking`, {
-        headers: { Accept: 'application/json' },
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
       });
+
+      if (response.status === 401) {
+        handleLogout();
+        setNotification('🔒 Sessão expirada. Faça login novamente.');
+        return;
+      }
+
       const data = await response.json();
       
       if (response.ok && data.success) {
         setRankingList(data.ranking);
-        setCurrentScreen('RANKING_VIEW'); // Muda para a tela do ranking
+        setCurrentScreen('RANKING_VIEW');
       } else {
         setNotification(`❌ ${data.message || 'Não foi possível carregar o ranking.'}`);
       }
@@ -241,33 +289,84 @@ const handleFetchRanking = async () => {
     }
   };
 
+  const handleDeleteRankingPlayer = async (targetName) => {
+    try {
+      const response = await fetch(`${API_URL}/api/ranking/${encodeURIComponent(targetName)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
- const handleCreateRoom = () => {
-    socket.emit('create_room', playerName, (response) => {
+      if (response.status === 204) {
+        setRankingList(prev => prev.filter(p => p.name !== targetName));
+        setNotification(`🗑️ Registro de ${targetName} removido.`);
+      } else if (response.status === 401) {
+        handleLogout();
+        setNotification('🔒 Sessão expirada. Faça login novamente.');
+      } else {
+        const data = await response.json().catch(() => ({}));
+        setNotification(`❌ ${data.message || 'Sem permissão para remover registro.'}`);
+      }
+    } catch {
+      setNotification('❌ Erro de conexão ao remover registro.');
+    }
+  };
+
+  const handleResetRanking = async () => {
+    try {
+      const response = await fetch(`${API_URL}/api/ranking`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (response.status === 204) {
+        setRankingList([]);
+        setNotification('🧹 Hall da Fama zerado com sucesso.');
+      } else if (response.status === 401) {
+        handleLogout();
+        setNotification('🔒 Sessão expirada. Faça login novamente.');
+      } else {
+        const data = await response.json().catch(() => ({}));
+        setNotification(`❌ ${data.message || 'Sem permissão para zerar o ranking.'}`);
+      }
+    } catch {
+      setNotification('❌ Erro de conexão ao zerar o ranking.');
+    }
+  };
+
+
+  const handleCreateRoom = () => {
+    if (!socket) {
+      setNotification('⏳ Conectando ao servidor do jogo, tente novamente em instantes.');
+      return;
+    }
+
+    socket.emit('create_room', (response) => {
       if (response.success) {
         localStorage.setItem('coupPlayerId', response.playerId);
         setMyPlayerId(response.playerId);
-        setCurrentRoom(response.room); // Pega a sala completinha do servidor
+        setCurrentRoom(response.room);
         setCurrentScreen('WAITING_ROOM');
       } else {
-        alert(response.message);
+        setNotification(`❌ ${response.message}`);
       }
     });
   };
 
   const handleJoinRoom = () => {
-    if (!roomIdInput) return alert("Digite o código da sala.");
-    
-    // CORREÇÃO: Enviamos roomIdInput e playerName como argumentos separados!
-    socket.emit('join_room', roomIdInput, playerName, (response) => {
+    if (!roomIdInput.trim()) return setNotification('⚠️ Digite o código da sala.');
+    if (!socket) {
+      setNotification('⏳ Conectando ao servidor do jogo, tente novamente em instantes.');
+      return;
+    }
+
+    socket.emit('join_room', roomIdInput.trim(), (response) => {
       if (response.success) {
         localStorage.setItem('coupPlayerId', response.playerId);
         setMyPlayerId(response.playerId);
-        
-        setCurrentRoom(response.room); 
+        setCurrentRoom(response.room);
         setCurrentScreen('WAITING_ROOM');
       } else {
-        alert(response.message);
+        setNotification(`❌ ${response.message}`);
       }
     });
   };
@@ -351,7 +450,7 @@ const handleFetchRanking = async () => {
     <main className={styles.mainContainer}>
       
       {/* A imagem do jogo: Só aparece nas telas iniciais */}
-      {currentScreen !== 'WAITING_ROOM' && currentScreen !== 'GAME_BOARD' && (
+      {activeScreen !== 'WAITING_ROOM' && activeScreen !== 'GAME_BOARD' && (
         <div className={styles.heroSection}>
            <h1 className={styles.gameTitle}>COUP</h1>
            <p className={styles.subtitle}>Apenas um sobreviverá.</p>
@@ -359,35 +458,75 @@ const handleFetchRanking = async () => {
       )}
 
       {/* ENVOLVRO DO LOBBY: O 'Card' só existe se NÃO estivermos na mesa de jogo */}
-      {currentScreen !== 'GAME_BOARD' && (
+      {activeScreen !== 'GAME_BOARD' && (
         <div className={styles.card}>
-          
-          {/* TELA 1: Entrada do Nome */}
-          {currentScreen === 'NAME_INPUT' && (
-            <div className={styles.step}>
-              <h2>Quem é você?</h2>
-              <input 
-                type="text" 
-                placeholder="Digite seu apelido" 
-                value={playerName}
-                onChange={(e) => setPlayerName(e.target.value)}
-                autoFocus
-              />
-              <button 
-                className={styles.primaryBtn}
-                onClick={() => {
-                  if (playerName.trim()) setCurrentScreen('ACTION_CHOICE');
-                }}
-              >
-                Continuar
-              </button>
-            </div>
+
+          {/* TELA 1: Autenticação (Login / Criar Conta JWT) */}
+          {activeScreen === 'AUTH' && (
+            isAuthLoading ? (
+              <div className={styles.step}>
+                <p>Verificando sessão...</p>
+              </div>
+            ) : (
+              <form className={styles.step} onSubmit={handleAuthSubmit}>
+                <div className={styles.authTabs}>
+                  <button
+                    type="button"
+                    className={`${styles.authTab} ${authMode === 'login' ? styles.authTabActive : ''}`}
+                    onClick={() => { setAuthMode('login'); setAuthError(null); }}
+                  >
+                    Entrar
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.authTab} ${authMode === 'register' ? styles.authTabActive : ''}`}
+                    onClick={() => { setAuthMode('register'); setAuthError(null); }}
+                  >
+                    Criar Conta
+                  </button>
+                </div>
+
+                <h2>{authMode === 'login' ? 'Acessar Conta' : 'Novo Jogador'}</h2>
+
+                <input
+                  type="text"
+                  placeholder="Login (3-30 caracteres)"
+                  value={loginInput}
+                  onChange={(e) => setLoginInput(e.target.value)}
+                  autoComplete="username"
+                  autoFocus
+                />
+
+                <input
+                  type="password"
+                  placeholder="Senha (mínimo 6 caracteres)"
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
+                />
+
+                {authError && <p className={styles.authError}>{authError}</p>}
+
+                <button
+                  type="submit"
+                  className={styles.primaryBtn}
+                  disabled={isSubmittingAuth}
+                >
+                  {isSubmittingAuth
+                    ? 'Aguarde...'
+                    : (authMode === 'login' ? 'Entrar' : 'Criar Conta e Jogar')}
+                </button>
+              </form>
+            )
           )}
 
           {/* TELA 2: Escolha de Ação */}
-          {currentScreen === 'ACTION_CHOICE' && (
+          {activeScreen === 'ACTION_CHOICE' && user && (
             <div className={styles.step}>
-              <h2>Bem-vindo, {playerName}.</h2>
+              <h2>
+                Bem-vindo, {user.login}.
+                {user.role === 'admin' && <span className={styles.roleBadge}>ADMIN</span>}
+              </h2>
               <p>O que deseja fazer?</p>
               <div className={styles.buttonGroup}>
 
@@ -407,14 +546,14 @@ const handleFetchRanking = async () => {
                   🏆 Ver Hall da Fama
                 </button>
               </div>
-              <button className={styles.backBtn} onClick={() => setCurrentScreen('NAME_INPUT')}>
-                ← Voltar
+              <button className={styles.backBtn} onClick={handleLogout}>
+                ← Sair da Conta
               </button>
             </div>
           )}
 
           {/* TELA 3: Input de ID da Sala */}
-          {currentScreen === 'JOIN_INPUT' && (
+          {activeScreen === 'JOIN_INPUT' && (
             <div className={styles.step}>
               <h2>Acessar Sala</h2>
               <input 
@@ -433,7 +572,7 @@ const handleFetchRanking = async () => {
           )}
 
           {/* TELA: Hall da Fama (Ranking) */}
-          {currentScreen === 'RANKING_VIEW' && (
+          {activeScreen === 'RANKING_VIEW' && (
             <div className={styles.step}>
               <h2>🏆 Hall da Fama</h2>
               <p>Os maiores golpistas deste servidor</p>
@@ -447,18 +586,36 @@ const handleFetchRanking = async () => {
                       <th>Posição</th>
                       <th>Jogador</th>
                       <th>Vitórias</th>
+                      {user?.role === 'admin' && <th>Ações</th>}
                     </tr>
                   </thead>
                   <tbody>
                     {rankingList.map((player, idx) => (
-                      <tr key={player._id || idx}>
+                      <tr key={player.name || idx}>
                         <td>{idx + 1}º</td>
                         <td className={styles.playerNameCell}>{player.name}</td>
                         <td className={styles.victoryCell}>{player.victories} 🏆</td>
+                        {user?.role === 'admin' && (
+                          <td>
+                            <button
+                              className={styles.deleteRowBtn}
+                              onClick={() => handleDeleteRankingPlayer(player.name)}
+                              title={`Remover ${player.name}`}
+                            >
+                              🗑️
+                            </button>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
                 </table>
+              )}
+
+              {user?.role === 'admin' && rankingList.length > 0 && (
+                <button className={styles.startBtn} onClick={handleResetRanking}>
+                  🧹 Zerar Hall da Fama (Admin)
+                </button>
               )}
 
               <button className={styles.backBtn} style={{ marginTop: '10px' }} onClick={() => setCurrentScreen('ACTION_CHOICE')}>
@@ -468,7 +625,7 @@ const handleFetchRanking = async () => {
           )}
 
           {/* TELA 4: Sala de Espera (Lobby Oficial) */}
-          {currentScreen === 'WAITING_ROOM' && (
+          {activeScreen === 'WAITING_ROOM' && currentRoom && (
             <div className={styles.step}>
               <h2>Sala: <span className={styles.highlight}>{currentRoom.id}</span></h2>
               <p>Aguardando o Host iniciar a partida...</p>
@@ -489,7 +646,7 @@ const handleFetchRanking = async () => {
       )} {/* FECHAMENTO CORRETO DO CARD AQUI! */}
 
       {/* TELA 5: O Virtual Tabletop (VTT) - Agora livre e solto na main! */}
-      {currentScreen === 'GAME_BOARD' && publicGameState && (
+      {activeScreen === 'GAME_BOARD' && publicGameState && (
         <div className={styles.vttLayout}>
           
           {/* ZONA ESQUERDA: A Mesa Redonda */}

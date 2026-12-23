@@ -54,14 +54,19 @@ A aplicação está totalmente conteinerizada. A maneira mais fácil de rodar o 
    cd NOME_DO_REPOSITORIO
    ```
 
-2. **Configure as Variáveis de Ambiente *(opcional para uso local com Docker)*:**
+2. **Configure as Variáveis de Ambiente:**
 
-   Use os modelos [backend/.env.example](backend/.env.example) e [frontend/.env.example](frontend/.env.example). Se quiser usar MongoDB Atlas em vez do Mongo local do Compose, crie `backend/.env`:
+   Use os modelos [backend/.env.example](backend/.env.example) e [frontend/.env.example](frontend/.env.example). Crie `backend/.env` definindo obrigatoriamente `JWT_SECRET` (mínimo de 32 bytes; o servidor recusa iniciar sem isso):
 
    ```env
    PORT=3001
    FRONTEND_URL=http://localhost:3000
-   MONGO_URI=mongodb+srv://<usuario>:<senha>@cluster0.xxxxx.mongodb.net/coup_game?retryWrites=true&w=majority
+   JWT_SECRET=substitua-por-um-segredo-aleatorio-de-no-minimo-32-bytes
+   # Opcional: se omitida no Docker Compose, usa o Mongo local (mongo:7.0 + volume mongo_data)
+   # MONGO_URI=mongodb+srv://<usuario>:<senha>@cluster0.xxxxx.mongodb.net/coup_game?retryWrites=true&w=majority
+   # Opcional: cria uma conta administradora inicial ao conectar no banco
+   # ADMIN_LOGIN=admin
+   # ADMIN_PASSWORD=senha-forte-aqui
    ```
 
 3. **Suba os Contêineres:**
@@ -76,7 +81,10 @@ A aplicação está totalmente conteinerizada. A maneira mais fácil de rodar o 
 
    * O Jogo (Front-end) estará disponível em: `http://127.0.0.1:3000`
    * A API (Back-end) estará disponível em: `http://127.0.0.1:3001`
-   * Endpoints REST disponíveis: `GET /api/health`, `GET /api/health/ready`, `GET /api/ranking?limit=5` e `GET /api/ranking/:name`
+   * **Autenticação & RBAC:**
+     * Públicos: `GET /api/health`, `GET /api/health/ready`, `POST /api/auth/register`, `POST /api/auth/login`
+     * Autenticados (`Authorization: Bearer <token>`): `GET /api/auth/me`, `GET /api/ranking`, `GET /api/ranking/:name` e handshake WebSocket (`auth: { token }`)
+     * Administrativos (`role: admin`): `POST /api/ranking`, `PUT /api/ranking/:name`, `PATCH /api/ranking/:name`, `DELETE /api/ranking/:name`, `DELETE /api/ranking`
 
 > **Nota de arquitetura (Persistência vs. Memória):** o Hall da Fama é persistido no MongoDB (via volume Docker `mongo_data` ou Atlas), sobrevivendo a reinícios e recriações de contêineres. Já o estado das salas de jogo em andamento (`rooms`) reside na memória do processo Node.js (volátil em reinícios e limitado a uma única réplica até eventual adoção de um store externo como Redis).
 

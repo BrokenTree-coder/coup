@@ -3,8 +3,14 @@ const mongoose = require('mongoose');
 require('dotenv').config();
 const http = require('http');
 const { Server } = require('socket.io');
+const { assertJwtSecretConfigured } = require('./utils/jwt');
 const { createApp, resolveAllowedOrigins } = require('./app');
+const socketAuthMiddleware = require('./middlewares/socketAuthMiddleware');
+const authService = require('./services/authService');
 const roomHandler = require('./sockets/roomHandler');
+
+// Fail-fast no startup se JWT_SECRET estiver ausente ou menor que 32 bytes
+assertJwtSecretConfigured();
 
 const app = createApp();
 
@@ -19,16 +25,22 @@ const io = new Server(server, {
     }
 });
 
-// Evento de conexão do WebSocket
+// Middleware de autenticação JWT obrigatório no handshake WebSocket
+io.use(socketAuthMiddleware);
+
+// Evento de conexão do WebSocket (apenas clientes autenticados chegam aqui)
 io.on('connection', (socket) => {
-    console.log(`[Socket] Novo jogador conectado: ${socket.id}`);
+    console.log(`[Socket] Jogador autenticado conectado: ${socket.user.login} (${socket.id})`);
     roomHandler(io, socket);
 });
 
 // Conexão com o MongoDB (Atlas via .env, Mongo local do Docker Compose ou localhost)
 const MONGO_URI = process.env.MONGO_URI || process.env.DEFAULT_MONGO_URI || 'mongodb://localhost:27017/coup_game';
 mongoose.connect(MONGO_URI, { dbName: 'coup_game' })
-    .then(() => console.log('📦 Conectado ao MongoDB!'))
+    .then(async () => {
+        console.log('📦 Conectado ao MongoDB!');
+        await authService.seedAdminIfConfigured();
+    })
     .catch((err) => console.error('❌ Erro ao conectar no MongoDB:', err));
 
 const PORT = process.env.PORT || 3001;

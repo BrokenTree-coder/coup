@@ -15,6 +15,11 @@ const FRONTEND_ROOT = path.join(PROJECT_ROOT, 'frontend');
 const { Server } = require(path.join(BACKEND_ROOT, 'node_modules/socket.io'));
 const { io: Client } = require(path.join(BACKEND_ROOT, 'node_modules/socket.io-client'));
 
+// Ensure a deterministic >= 32-byte JWT secret for authenticated Socket.IO benchmarks
+if (!process.env.JWT_SECRET || Buffer.byteLength(process.env.JWT_SECRET, 'utf8') < 32) {
+    process.env.JWT_SECRET = 'benchmark-jwt-secret-key-at-least-32-bytes-long';
+}
+
 // Stub rankingService before loading roomController so benchmarks don't hit MongoDB
 const rankingServicePath = require.resolve(path.join(BACKEND_ROOT, 'services/rankingService'));
 require.cache[rankingServicePath] = {
@@ -28,6 +33,8 @@ require.cache[rankingServicePath] = {
 };
 
 const { generateDeck } = require(path.join(BACKEND_ROOT, 'game/deck'));
+const { signToken } = require(path.join(BACKEND_ROOT, 'utils/jwt'));
+const socketAuthMiddleware = require(path.join(BACKEND_ROOT, 'middlewares/socketAuthMiddleware'));
 const roomController = require(path.join(BACKEND_ROOT, 'game/roomController'));
 const roomHandler = require(path.join(BACKEND_ROOT, 'sockets/roomHandler'));
 
@@ -238,6 +245,7 @@ async function benchSocketIO() {
 
     const server = http.createServer();
     const io = new Server(server, { cors: { origin: '*' } });
+    io.use(socketAuthMiddleware);
     io.on('connection', (socket) => {
         roomHandler(io, socket);
     });
@@ -256,10 +264,12 @@ async function benchSocketIO() {
         payloadSizes[event].push(bytes);
     }
 
-    function connectClient() {
+    function connectClient(login) {
+        const token = signToken({ sub: login, role: 'user' });
         return new Promise((resolve, reject) => {
             const client = Client(url, {
                 transports: ['websocket'],
+                auth: { token },
                 reconnection: false,
                 forceNew: true,
             });
@@ -290,17 +300,18 @@ async function benchSocketIO() {
     const tBench0 = performance.now();
 
     async function runRoom(roomIdx) {
-        const clients = await Promise.all(
-            Array.from({ length: PLAYERS_PER_ROOM }, () => connectClient())
+        const logins = Array.from({ length: PLAYERS_PER_ROOM }, (_, p) =>
+            p === 0 ? `Host_${roomIdx}` : `P${p}_${roomIdx}`
         );
+        const clients = await Promise.all(logins.map((login) => connectClient(login)));
 
-        const cRes = await emitAck(clients[0], 'create_room', `Host_${roomIdx}`);
+        const cRes = await emitAck(clients[0], 'create_room');
         rttCreate.push(cRes.ms);
         recordPayload('create_room:ack', cRes.res);
         const roomId = cRes.res.room.id;
 
         for (let p = 1; p < PLAYERS_PER_ROOM; p++) {
-            const jRes = await emitAck(clients[p], 'join_room', roomId, `P${p}_${roomIdx}`);
+            const jRes = await emitAck(clients[p], 'join_room', roomId);
             rttJoin.push(jRes.ms);
             recordPayload('join_room:ack', jRes.res);
         }

@@ -579,3 +579,66 @@
   box-shadow: 0 2px 5px rgba(0,0,0,0.8);
   object-fit: cover;
 }
+
+
+/* --- AUTENTICAÇÃO JWT E RBAC --- */
+.authTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.authTab {
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid #333;
+  background: #1a1a1a;
+  color: #aaa;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.2s;
+
+  &:hover {
+    color: #fff;
+    border-color: #555;
+  }
+}
+
+.authTabActive {
+  background: rgba(255, 215, 0, 0.15);
+  border-color: #ffd700;
+  color: #ffd700;
+}
+
+.authError {
+  color: #ff6b81 !important;
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.roleBadge {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(255, 215, 0, 0.2);
+  border: 1px solid #ffd700;
+  color: #ffd700;
+  font-size: 0.7rem;
+  vertical-align: middle;
+  letter-spacing: 1px;
+}
+
+.deleteRowBtn {
+  background: transparent;
+  border: 1px solid #555;
+  border-radius: 6px;
+  padding: 4px 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+
+  &:hover {
+    border-color: #ff4757;
+    background: rgba(255, 71, 87, 0.2);
+  }
+}

@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const authRoutes = require('./routes/authRoutes');
 const rankingRoutes = require('./routes/rankingRoutes');
 const healthRoutes = require('./routes/healthRoutes');
 const securityHeaders = require('./middlewares/securityHeaders');
@@ -27,12 +28,14 @@ function createApp() {
     app.use(securityHeaders);
     app.use(cors({
         origin: allowedOrigins,
-        methods: ['GET', 'POST']
+        methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+        allowedHeaders: ['Content-Type', 'Authorization']
     }));
     app.use(express.json({ limit: '16kb' }));
 
-    // Rotas HTTP da API (/api/health, /api/health/ready, /api/ranking, /api/ranking/:name)
+    // Rotas HTTP da API
     app.use('/api', healthRoutes);
+    app.use('/api', authRoutes);
     app.use('/api', rankingRoutes);
 
     // Handlers padronizados de 404 e erros (incluindo JSON malformado -> 400)

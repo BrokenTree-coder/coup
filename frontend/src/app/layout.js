@@ -1,4 +1,5 @@
-import './globals.scss'; 
+import './globals.scss';
+import { AuthProvider } from '@/context/AuthContext';
 import { SocketProvider } from '@/context/SocketContext';
 
 export const metadata = {
@@ -10,10 +11,11 @@ export default function RootLayout({ children }) {
   return (
     <html lang="pt-BR">
       <body>
-        {/* Envolvemos o children para que todas as páginas tenham acesso ao socket */}
-        <SocketProvider>
-          {children}
-        </SocketProvider>
+        <AuthProvider>
+          <SocketProvider>
+            {children}
+          </SocketProvider>
+        </AuthProvider>
       </body>
     </html>
   );

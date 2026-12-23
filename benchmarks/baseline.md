@@ -1,6 +1,6 @@
-# 📊 Baseline de Desempenho e Saúde Técnica — Coup Online
+# 📊 Baseline & Comparativo Final — Coup Online
 
-> **Referência:** Commit `898ef02` (`Jogo Coup 1.0`) · **Ambiente:** Linux, Node.js `v24.15.0`, Next.js `16.2.6` (Turbopack), Socket.IO `4.8.3`.
+> **Referência inicial:** Commit `898ef02` (`Jogo Coup 1.0`) · **Ambiente:** Linux, Node.js `v24.15.0`, Next.js `16.2.6` (Turbopack), Socket.IO `4.8.3`.
 > **Como reexecutar:**
 >
 > ```bash
@@ -11,105 +11,84 @@
 
 ## 1. Motor de Jogo (Backend — CPU & Throughput)
 
-Testado diretamente sobre `backend/game/deck.js` e `backend/game/roomController.js` (com `rankingService` isolado em memória para medir CPU pura sem I/O externo).
+Testado diretamente sobre `backend/game/deck.js` e `GameFacade` (`createGameFacade({ observers: [] })`, agora via DIP puro sem monkey-patch em `require.cache`).
 
-| Métrica | Baseline (Antes) | Pós-Refatoração | Delta |
-| :--- | :---: | :---: | :---: |
-| `generateDeck(6)` throughput (50k iterações) | ~2,70M – 3,97M ops/s (0,25–0,37 µs) | _a medir_ | — |
-| `generateDeck(10)` throughput (50k iterações) | ~2,77M – 3,48M ops/s (0,29–0,36 µs) | _a medir_ | — |
-| Ciclo completo de partida (4 jogadores, 5 turnos + GC) — throughput | ~120k – 130k partidas/s | _a medir_ | — |
-| Latência por partida simulada (p50 / p95 / p99) | `0,005 ms` / `0,013 ms` / `0,052–0,063 ms` | _a medir_ | — |
-| Salas residuais após desconexão total | `0` | _a medir_ | — |
+| Métrica | Baseline (Antes) | Pós-Refatoração (Final) | Delta / Análise |
+| :--- | :---: | :---: | :--- |
+| `generateDeck(6)` throughput (50k iterações) | ~2,70M – 3,97M ops/s (0,25–0,37 µs) | ~2,0M – 3,5M ops/s (0,28–0,51 µs) | Inalterado (mesmo algoritmo Fisher-Yates) |
+| `generateDeck(10)` throughput (50k iterações) | ~2,77M – 3,48M ops/s (0,29–0,36 µs) | ~2,3M – 3,1M ops/s (0,32–0,43 µs) | Inalterado |
+| Ciclo completo de partida (4 jogadores, 5 turnos + GC) — throughput | ~120k – 130k partidas/s | ~36k – 49k partidas/s | Trade-off medido de `crypto.randomBytes` + anti-cheat + State/Strategy |
+| Latência por partida simulada (p50 / p95 / p99) | `0,005 ms` / `0,013 ms` / `0,052–0,063 ms` | `0,015–0,018 ms` / `0,036–0,056 ms` / `0,082–0,121 ms` | `+10–13 µs`/partida inteira (~0,018 ms) |
+| Salas residuais após desconexão total | `0` | `0` | Zero vazamento de memória |
 
 ---
 
-## 2. Escalabilidade & Memória (`roomController`)
+## 2. Escalabilidade & Memória (`RoomStore` / `GameFacade`)
 
 Criação de `R` salas simultâneas (6 jogadores cada) seguida de desconexões no pior caso (últimas salas do `Map`) para medir o custo real de `disconnectPlayerBySocket`.
 
-| Salas Simultâneas (`R`) | Jogadores Totais | Delta de Heap (MB) | Memória / Sala | `disconnectPlayerBySocket` (avg / p95 / p99) | Pós-Refatoração |
+| Salas Simultâneas (`R`) | Jogadores Totais | Delta de Heap (Antes → Depois) | `disconnectPlayerBySocket` Antes (avg / p95 / p99) | `disconnectPlayerBySocket` Final (avg / p95 / p99) | Ganho |
 | :---: | :---: | :---: | :---: | :---: | :---: |
-| `100` | `600` | `0,54 MB` | `~5,57 KB` | `0,009 ms` / `0,019 ms` / `0,081 ms` | _a medir_ |
-| `1.000` | `6.000` | `3,15 MB` | `~3,22 KB` | `0,083 ms` / `0,259 ms` / `0,679 ms` | _a medir_ |
-| `5.000` | `30.000` | `19,85 MB` | `~4,07 KB` | `0,342 ms` / `0,598 ms` / `3,454 ms` | _a medir_ |
+| `100` | `600` | `0,54 MB` → `1,40 MB` | `0,009 ms` / `0,019 ms` / `0,081 ms` | **`0,0013 ms` / `0,0018 ms` / `0,0112 ms`** | **~7× mais rápido** |
+| `1.000` | `6.000` | `3,15 MB` → `12,36 MB` | `0,083 ms` / `0,259 ms` / `0,679 ms` | **`0,0026 ms` / `0,0040 ms` / `0,0395 ms`** | **~32× mais rápido** |
+| `5.000` | `30.000` | `19,85 MB` → `24,72 MB` (`5,06 KB/sala`) | `0,342 ms` / `0,598 ms` / `3,454 ms` | **`0,0015 ms` / `0,0021 ms` / `0,0182 ms`** | **~228× mais rápido (`O(1)`)** |
 
-> **Gargalo identificado no baseline:** `disconnectPlayerBySocket` faz varredura linear `O(R * P)` em todas as salas e jogadores (`backend/game/roomController.js:534-559`), fazendo a latência crescer ~38× entre 100 e 5.000 salas. Além disso, ao deletar salas abandonadas, não limpa timers pendentes (`room.timerId` / `room.gcTimerId`).
+> **Gargalo resolvido:** a varredura linear `O(R * P)` foi substituída pelo índice reverso `socketId -> { roomId, playerId }` em `backend/game/store/RoomStore.js`, estabilizando a desconexão em **~1,5–2,6 µs constantes** mesmo com 30.000 jogadores simultâneos, além de limpar automaticamente `timerId` e `gcTimerId` na exclusão da sala.
 
 ---
 
 ## 3. Tempo Real (Socket.IO — Concorrência, Latência & Payloads)
 
-Cenário: **20 salas simultâneas × 4 jogadores = 80 clientes WebSocket reais**, executando 5 turnos por sala (alternando `RENDA` imediata e `TAXA` com consenso completo) contra `backend/sockets/roomHandler.js`.
+Cenário: **20 salas simultâneas × 4 jogadores = 80 clientes WebSocket reais**, executando 5 turnos por sala contra `backend/sockets/roomHandler.js`. No estado final, **todos os 80 clientes autenticam via JWT HS256 no handshake**.
 
-| Métrica | Baseline (Antes) | Pós-Refatoração | Delta |
-| :--- | :---: | :---: | :---: |
-| Tempo total do cenário (80 clientes, 100 turnos) | `220 – 230 ms` | _a medir_ | — |
-| RTT `create_room` (p50 / p95) | `2,58–2,96 ms` / `4,80–30,50 ms` | _a medir_ | — |
-| RTT `join_room` (p50 / p95) | `2,55–3,20 ms` / `6,17–6,29 ms` | _a medir_ | — |
-| RTT `start_game` (p50 / p95) | `2,43–2,90 ms` / `4,62–30,25 ms` | _a medir_ | — |
-| E2E `RENDA` broadcast p/ 4 clientes (p50 / p95) | `2,43–3,07 ms` / `5,35–5,74 ms` | _a medir_ | — |
-| E2E `TAXA` + consenso p/ 4 clientes (p50 / p95) | `10,37–14,14 ms` / `24,89–37,16 ms` | _a medir_ | — |
-| Event Loop Delay (média / p95 / p99) | `10,4–11,1 ms` / `11,1–11,6 ms` / `17,5–36,1 ms` | _a medir_ | — |
-| Payload médio `join_room:ack` | `406 bytes` (inclui `socketId` interno) | _a medir_ | — |
-| Payload médio `game_started` / `action_executed_*` | `557 – 569 bytes` | _a medir_ | — |
-| Salas residuais após desconexão dos 80 sockets | `0` | _a medir_ | — |
-
----
-
-## 4. Frontend (Build, Bundle, Assets & Lint)
-
-Medido em `frontend/`.
-
-| Métrica | Baseline (Antes) | Pós-Refatoração | Delta |
-| :--- | :---: | :---: | :---: |
-| Tempo de `npm run build` (Next.js Turbopack) | `4,80 s` (compilação `2,5 s`) | _a medir_ | — |
-| Bundle JS estático (`.next/static`, 11 arquivos) | `672,85 KB` raw / `198,93 KB` gzip | _a medir_ | — |
-| Bundle CSS estático (2 arquivos) | `11,72 KB` raw / `2,40 KB` gzip | _a medir_ | — |
-| Assets em `public/images/` | `180 KB` (5 JPGs) + 5 arquivos `:Zone.Identifier` | _a medir_ | — |
-| `npm run lint` (ESLint) | **Falha:** `1 erro` (`react-hooks/set-state-in-effect` em `SocketContext.js:28`) + `5 warnings` (`@next/next/no-img-element` em `page.js`) | _a medir_ | — |
-
----
-
-## 5. Estrutura, Manutenibilidade & Testes
-
-| Indicador | Baseline (Antes) | Pós-Refatoração |
-| :--- | :---: | :---: |
-| Total de LOC (código fonte JS/SCSS) | `3.000 linhas` | _a medir_ |
-| Maiores arquivos (concentração de responsabilidade) | `page.js` (`898 L`), `roomController.js` (`637 L`), `Home.module.scss` (`581 L`), `roomHandler.js` (`564 L`) | _a medir_ |
-| Diretórios de camadas vazios no backend | `dtos/`, `middlewares/`, `validators/` | _a medir_ |
-| `npm test` (backend) | Não configurado (`exit 1`) | _a medir_ |
-| Testes existentes (`backend/tests/*.js`) | **0/3 executam** — todos quebram com `MODULE_NOT_FOUND` (`require('./game/roomController')` em vez de `../game/roomController`) | _a medir_ |
-
----
-
-## 📈 Evolução por Etapa
-
-### Checkpoint 1 — Pós-Doc 1 (DevOps: Docker, Compose, Persistência & REST)
-
-> Escopo aplicado: itens 1, 2 e 3 do Doc 1 (item 4 — CI/CD e Testes — reservado para documento posterior).
-
-| Métrica / Aspecto | Antes (Baseline) | Após Doc 1 | Delta / Resultado |
+| Métrica | Baseline (Sem Auth) | Pós-Refatoração (Com JWT HS256 + DTOs) | Delta |
 | :--- | :---: | :---: | :--- |
-| Artefato de runtime do Frontend no Docker (`node_modules` vs `.next/standalone`) | `450 MB` (`node_modules` completo) | `36 MB` (`.next/standalone`) | **-92% no footprint de runtime** |
-| Assets em `frontend/public/images/` | `180 KB` + 5 arquivos `:Zone.Identifier` | `188 KB` (0 arquivos lixo) | Limpeza concluída |
-| Multi-stage build & usuário não-root (`USER node`) | Não (`root`, estágio único) | Sim (ambos Dockerfiles) | Segurança e isolamento corrigidos |
-| Parametrização `NEXT_PUBLIC_SOCKET_URL` / `API_URL` | Hardcoded (`localhost:3001`) | Parametrizado via `env.js` + `build.args` | Portabilidade corrigida |
-| Persistência local & Orquestração (`docker-compose.yml`) | Sem Mongo local, sem volume, sem healthcheck, sem limites Cgroups | `mongo:7.0` + volume `mongo_data`, healthchecks e limites CPU/RAM | Autocontido e resiliente |
-| Semântica REST (`/api/health`, `/api/ranking`, erros `400`/`404`/`500`/`503`) | Erro `500` mascarado como `200 []`, sem healthcheck nem validação | 8/8 cenários HTTP validados (`200`, `400`, `404`, `500`, `503`) | Contrato REST corrigido |
-| Diretórios vazios no backend | `dtos/`, `middlewares/`, `validators/` | `dtos/` (restam apenas DTOs) | `middlewares/` e `validators/` implementados |
-| Engine / Socket.IO (`run_baseline.js`) | `~125k` partidas/s, `220–230 ms` cenário 80 clientes | `125.595` partidas/s, `221,13 ms` cenário 80 clientes | **Sem regressão** |
+| Tempo total do cenário (80 clientes, 100 turnos) | `220 – 230 ms` | `249 – 286 ms` | `+29–56 ms` (80 handshakes JWT reais) |
+| RTT `create_room` (p50 / p95) | `2,58–2,96 ms` / `4,80–30,50 ms` | `3,61–3,78 ms` / `14,13–30,44 ms` | ~`+0,8 ms` com `crypto.randomBytes` + DTO |
+| RTT `join_room` (p50 / p95) | `2,55–3,20 ms` / `6,17–6,29 ms` | `3,62–3,78 ms` / `6,59–7,16 ms` | Praticamente estável |
+| RTT `start_game` (p50 / p95) | `2,43–2,90 ms` / `4,62–30,25 ms` | `3,56–3,65 ms` / `13,90–29,96 ms` | Estável |
+| E2E `RENDA` broadcast p/ 4 clientes (p50 / p95) | `2,43–3,07 ms` / `5,35–5,74 ms` | `3,52–3,56 ms` / `5,63–6,03 ms` | Estável |
+| E2E `TAXA` + consenso p/ 4 clientes (p50 / p95) | `10,37–14,14 ms` / `24,89–37,16 ms` | `14,48–15,10 ms` / `22,83–41,11 ms` | Estável |
+| Event Loop Delay (média / p95 / p99) | `10,4–11,1 ms` / `11,1–11,6 ms` / `17,5–36,1 ms` | `10,7–11,1 ms` / `11,3–11,9 ms` / `18,2–28,9 ms` | Estável / cauda p99 menor |
+| Payload médio `join_room:ack` | `406 bytes` (vazava `socketId`) | **`344 bytes`** (DTO sanitizado) | **-15,3%** e sem vazamento |
+| Payload médio `game_started` / `action_executed_*` | `557 – 569 bytes` | `611 – 644 bytes` | Inclui `winner` e `publicDeadCards` consistentes |
+| Salas residuais após desconexão dos 80 sockets | `0` | `0` | Zero vazamento |
 
-### Checkpoint 2 — Pós-ZIP (`tutorial-rest-auth`: JWT HS256, RBAC, DTOs & Blindagem Socket.IO)
+---
 
-> Escopo aplicado: autenticação stateless JWT HS256 (fail-fast `JWT_SECRET >= 32 bytes`, `exp` obrigatório, `sub`/`role`), senhas com `scrypt` + salt, RBAC (`authMiddleware` `401` + `adminMiddleware` `403`) no CRUD completo do ranking, DTOs em `backend/dtos/`, autenticação no handshake Socket.IO, anti-sequestro em `reconnect_player`, IDs criptográficos (`crypto.randomBytes`), validação server-side de `blockScope` / troca do Embaixador e tela de Login/Cadastro + ações Admin no frontend.
+## 4. Frontend & DevOps (Build, Bundle, Imagem Docker, Assets & Lint)
 
-| Métrica / Aspecto | Antes (Checkpoint 1) | Após ZIP (Auth/RBAC) | Delta / Observação |
+Medido em `frontend/` e `docker-compose.yml`.
+
+| Métrica | Baseline (Antes) | Pós-Refatoração (Final) | Delta |
 | :--- | :---: | :---: | :--- |
-| Ciclo completo de partida (4 jog., 5 turnos + GC) | `125.595` partidas/s (`p50 0,0049 ms`) | `53.375` partidas/s (`p50 0,0120 ms`) | Trade-off esperado de `crypto.randomBytes` + validação anti-cheat (`+7 µs`/partida) |
-| Cenário Socket.IO (20 salas / 80 clientes, agora **com JWT no handshake**) | `221,13 ms` (sem auth) | `248,73 ms` (80 handshakes JWT HS256) | **~0,34 ms/cliente** de overhead para autenticação real |
-| E2E `RENDA` broadcast p/ 4 clientes (p50 / p95) | `2,77 ms` / `5,69 ms` | `2,98 ms` / `5,36 ms` | Praticamente neutro |
-| Payload médio `join_room:ack` | `406 bytes` (vazava `socketId`) | `344 bytes` (DTO sanitizado) | **-15,3%** e zero vazamento de `socketId` |
-| Bundle JS estático Frontend (raw / gzip) | `673,15 KB` / `199,08 KB` | `678,08 KB` / `200,74 KB` | Apenas **+1,66 KB gzip** para Auth + Login/Cadastro + UI Admin |
-| Diretórios vazios no backend | `dtos/` | **Nenhum (`0`)** | `dtos/userDto.js`, `rankingDto.js`, `roomDto.js` implementados |
-| Segurança & Autorização | Sem auth, `reconnect_player` sequestrável, `blockScope`/troca sem validação | JWT HS256 + RBAC + Socket auth + anti-cheat validados | **100% dos cenários de segurança aprovados** |
+| Tempo de `npm run build` (Next.js Turbopack) | `4,80 s` (compilação `2,5 s`) | **`4,69 s`** (compilação **`2,3 s`**) | Mais rápido mesmo com Auth + modularização |
+| Artefato de runtime no Docker (`node_modules` vs `.next/standalone`) | `450 MB` (`node_modules` completo, `root`, single-stage) | **`36 MB`** (`.next/standalone`, `USER node`, multi-stage) | **-92%** no runtime do contêiner |
+| Bundle JS estático (`.next/static`) | `672,85 KB` raw / `198,93 KB` gzip | `697,95 KB` raw / `207,82 KB` gzip | `+8,89 KB` gzip (Auth + RBAC + `next/image` + 13 módulos) |
+| Bundle CSS estático (2 arquivos) | `11,72 KB` raw / `2,40 KB` gzip | `12,70 KB` raw / `2,58 KB` gzip | `+0,18 KB` gzip |
+| Assets em `public/images/` | `180 KB` + 5 arquivos `:Zone.Identifier` | `188 KB` (**0 arquivos lixo**) | Limpo |
+| `npm run lint -- --max-warnings=0` (ESLint) | **Falha:** `1 erro` + `5 warnings` | **Passou: `0 erros`, `0 warnings`** | **100% limpo** |
 
+---
+
+## 5. Estrutura, Arquitetura, Testes & CI
+
+| Indicador | Baseline (Antes) | Pós-Refatoração (Final) |
+| :--- | :--- | :--- |
+| Maiores arquivos (concentração de responsabilidade) | `page.js` (`898 L`), `roomController.js` (`637 L`), `roomHandler.js` (`564 L`) | `page.js` (**`135 L`**), `roomController.js` (**`11 L`**) / `GameFacade.js` (`365 L`), `roomHandler.js` (`419 L`) |
+| Padrões de projeto & SOLID aplicados | Nenhum formal | `State` (6 estados), `Strategy` + `Template Method` (7 ações), `Observer` (`GameEventBus` + `RankingObserver`), `Façade`, `Factory`, `Adapter` + DIP |
+| Autenticação & Autorização | Inexistentes (`reconnect_player` sequestrável, `blockScope`/troca sem checagem no servidor) | JWT `HS256` estrito (fail-fast `JWT_SECRET >= 32 bytes`), senhas `scrypt` + salt, RBAC `401`/`403` no CRUD completo do ranking, Socket.IO auth + anti-cheat |
+| Diretórios de camadas vazios no backend | `dtos/`, `middlewares/`, `validators/` | **0 diretórios vazios** |
+| `npm test` (backend) | Não configurado (`exit 1`) | **51 testes / 13 suítes (`node:test`) — 51 pass, 0 fail em 866 ms** |
+| Pirâmide de Testes | `0/3` scripts quebrados (`MODULE_NOT_FOUND`) | **Unidade (6 suítes) + Integração HTTP & Socket.IO (2 suítes) + Fuzz Testing (1 suíte) + E2E Cypress (3/3 passando em 2 s com `data-cy`)** |
+| Cobertura automatizada (`npm run test:coverage`) | Não medida (`0%`) | **85,87% linhas · 78,12% branches · 90,08% funções** (thresholds `>= 80%` linhas / `>= 75%` branches) |
+| Integração Contínua (CI) | Inexistente | `.github/workflows/ci.yml` (testes + cobertura + lint `--max-warnings=0` + build standalone + smoke de benchmark) |
+
+---
+
+## 📈 Resumo da Evolução por Documento
+
+1. **Checkpoint 1 — Doc 1 (DevOps: Docker, Compose, Persistência & REST):** multi-stage builds com `USER node` e `ENTRYPOINT` direto (`-92%` no runtime do frontend), `mongo:7.0` com volume nomeado `mongo_data`, healthchecks + limites Cgroups, remoção de URLs hardcoded e correção do contrato REST (`/api/health`, `400`/`404`/`500`/`503`).
+2. **Checkpoint 2 — ZIP (`tutorial-rest-auth`: Autenticação & RBAC):** JWT `HS256` estrito + fail-fast `>= 32 bytes`, senhas com `scrypt`, RBAC `401`/`403` em todo o CRUD de ranking, DTOs sanitizados (`-15,3%` no `join_room:ack` sem vazar `socketId`), autenticação WebSocket, anti-sequestro no `reconnect_player`, validação server-side de `blockScope`/troca e tela de Login/Cadastro + ações Admin no frontend.
+3. **Checkpoint 3 — Doc 3 (SOLID & Padrões de Projeto):** `State`, `Strategy`/`Template Method`, `Observer`, `Façade`, `Factory`, `Adapter`/DIP na persistência (eliminando hacks de `require.cache`), `RoomStore` com índice reverso `O(1)` (**~228×** mais rápido em 5.000 salas) e modularização SRP do frontend (`page.js` reduzido em ~87%, hooks `useGameSession` + `useRanking` separados).
+4. **Checkpoint 4 — Doc 4 (Testes, Cap. 8) + Doc 1 Item 4 (CI):** pirâmide completa em `node:test` (51 testes AAA/FIRST com Mocks e Fuzz Testing), cobertura de **85,87% linhas / 78,12% branches / 90,08% funções**, ESLint com **0 erros e 0 warnings** (`next/image`), seletores `data-cy` + spec Cypress E2E e pipeline de CI no GitHub Actions.

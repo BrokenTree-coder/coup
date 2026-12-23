@@ -1,6 +1,5 @@
 const express = require('express');
-const router = express.Router();
-const rankingController = require('../controllers/rankingController');
+const defaultRankingController = require('../controllers/rankingController');
 const authMiddleware = require('../middlewares/authMiddleware');
 const adminMiddleware = require('../middlewares/adminMiddleware');
 const {
@@ -11,15 +10,24 @@ const {
     validatePatchRankingBody
 } = require('../validators/rankingValidator');
 
-// Leitura exige autenticação (user ou admin) — seguindo o padrão do tutorial-rest-auth
-router.get('/ranking', authMiddleware, validateRankingQuery, rankingController.handleGetRanking);
-router.get('/ranking/:name', authMiddleware, validatePlayerNameParam, rankingController.handleGetPlayerRanking);
+function createRankingRoutes({ rankingController = defaultRankingController } = {}) {
+    const router = express.Router();
 
-// Mutação / administração exige autenticação + papel admin (RBAC)
-router.post('/ranking', authMiddleware, adminMiddleware, validateCreateRankingBody, rankingController.handleCreateRanking);
-router.put('/ranking/:name', authMiddleware, adminMiddleware, validatePlayerNameParam, validateUpdateRankingBody, rankingController.handleUpdateRanking);
-router.patch('/ranking/:name', authMiddleware, adminMiddleware, validatePlayerNameParam, validatePatchRankingBody, rankingController.handleUpdateRanking);
-router.delete('/ranking/:name', authMiddleware, adminMiddleware, validatePlayerNameParam, rankingController.handleDeletePlayerRanking);
-router.delete('/ranking', authMiddleware, adminMiddleware, rankingController.handleResetRanking);
+    // Leitura exige autenticação (user ou admin)
+    router.get('/ranking', authMiddleware, validateRankingQuery, rankingController.handleGetRanking);
+    router.get('/ranking/:name', authMiddleware, validatePlayerNameParam, rankingController.handleGetPlayerRanking);
 
-module.exports = router;
+    // Mutação / administração exige autenticação + papel admin (RBAC)
+    router.post('/ranking', authMiddleware, adminMiddleware, validateCreateRankingBody, rankingController.handleCreateRanking);
+    router.put('/ranking/:name', authMiddleware, adminMiddleware, validatePlayerNameParam, validateUpdateRankingBody, rankingController.handleUpdateRanking);
+    router.patch('/ranking/:name', authMiddleware, adminMiddleware, validatePlayerNameParam, validatePatchRankingBody, rankingController.handleUpdateRanking);
+    router.delete('/ranking/:name', authMiddleware, adminMiddleware, validatePlayerNameParam, rankingController.handleDeletePlayerRanking);
+    router.delete('/ranking', authMiddleware, adminMiddleware, rankingController.handleResetRanking);
+
+    return router;
+}
+
+const defaultRouter = createRankingRoutes();
+defaultRouter.createRankingRoutes = createRankingRoutes;
+
+module.exports = defaultRouter;

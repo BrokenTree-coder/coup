@@ -98,10 +98,33 @@ A aplicação está totalmente conteinerizada. A maneira mais fácil de rodar o 
   docker-compose down
   ```
 
-* **Limpar o Ranking:** Para resetar o Hall da Fama via linha de comando, no back-end, execute:
+* **Limpar o Ranking:** use a rota administrativa `DELETE /api/ranking` (com JWT de `role: admin`) ou, via CLI no back-end:
 
   ```bash
   node utils/resetRanking.js
+  ```
+
+* **Testes Automatizados & Cobertura (Backend):**
+
+  ```bash
+  cd backend
+  npm test                # Unidade + Integração (HTTP/Socket.IO) + Fuzz Testing
+  npm run test:coverage   # Valida cobertura mínima (linhas >= 80%, branches >= 75%)
+  ```
+
+* **Lint, Build e E2E (Frontend):**
+
+  ```bash
+  cd frontend
+  npm run lint -- --max-warnings=0
+  npm run build
+  # Spec E2E com seletores data-cy disponível em frontend/cypress/e2e/coup.cy.js
+  ```
+
+* **Benchmark de Desempenho:**
+
+  ```bash
+  node --expose-gc benchmarks/run_baseline.js
   ```
 
 ---

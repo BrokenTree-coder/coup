@@ -1,8 +1,12 @@
 const express = require('express');
 const cors = require('cors');
-const authRoutes = require('./routes/authRoutes');
-const rankingRoutes = require('./routes/rankingRoutes');
-const healthRoutes = require('./routes/healthRoutes');
+const { createAuthService } = require('./services/authService');
+const { createRankingService } = require('./services/rankingService');
+const { createAuthController } = require('./controllers/authController');
+const { createRankingController } = require('./controllers/rankingController');
+const { createAuthRoutes } = require('./routes/authRoutes');
+const { createRankingRoutes } = require('./routes/rankingRoutes');
+const { createHealthRoutes } = require('./routes/healthRoutes');
 const securityHeaders = require('./middlewares/securityHeaders');
 const notFoundHandler = require('./middlewares/notFoundHandler');
 const errorHandler = require('./middlewares/errorHandler');
@@ -20,9 +24,25 @@ function resolveAllowedOrigins(rawOrigin = process.env.FRONTEND_URL) {
         .filter(Boolean);
 }
 
-function createApp() {
+/**
+ * Monta a aplicação Express com Inversão de Dependência (DIP):
+ * recebe adaptadores de persistência e store opcionais (padrão: Mongoose + RoomStore global).
+ */
+function createApp({
+    userRepository,
+    rankingRepository,
+    authService,
+    rankingService,
+    roomStore,
+    getDbReadyState
+} = {}) {
     const app = express();
     const allowedOrigins = resolveAllowedOrigins();
+
+    const resolvedAuthService = authService || createAuthService({ userRepository });
+    const resolvedRankingService = rankingService || createRankingService({ rankingRepository });
+    const authController = createAuthController({ authService: resolvedAuthService });
+    const rankingController = createRankingController({ rankingService: resolvedRankingService });
 
     app.disable('x-powered-by');
     app.use(securityHeaders);
@@ -34,9 +54,9 @@ function createApp() {
     app.use(express.json({ limit: '16kb' }));
 
     // Rotas HTTP da API
-    app.use('/api', healthRoutes);
-    app.use('/api', authRoutes);
-    app.use('/api', rankingRoutes);
+    app.use('/api', createHealthRoutes({ roomStore, getDbReadyState }));
+    app.use('/api', createAuthRoutes({ authController }));
+    app.use('/api', createRankingRoutes({ rankingController }));
 
     // Handlers padronizados de 404 e erros (incluindo JSON malformado -> 400)
     app.use(notFoundHandler);

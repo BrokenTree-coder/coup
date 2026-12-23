@@ -20,23 +20,14 @@ if (!process.env.JWT_SECRET || Buffer.byteLength(process.env.JWT_SECRET, 'utf8')
     process.env.JWT_SECRET = 'benchmark-jwt-secret-key-at-least-32-bytes-long';
 }
 
-// Stub rankingService before loading roomController so benchmarks don't hit MongoDB
-const rankingServicePath = require.resolve(path.join(BACKEND_ROOT, 'services/rankingService'));
-require.cache[rankingServicePath] = {
-    id: rankingServicePath,
-    filename: rankingServicePath,
-    loaded: true,
-    exports: {
-        saveVictory: async () => ({ name: 'stub', victories: 1 }),
-        getTopPlayers: async () => [],
-    },
-};
-
+// DIP: instancia o motor puro sem observadores de banco (zero monkey-patch em require.cache!)
 const { generateDeck } = require(path.join(BACKEND_ROOT, 'game/deck'));
 const { signToken } = require(path.join(BACKEND_ROOT, 'utils/jwt'));
 const socketAuthMiddleware = require(path.join(BACKEND_ROOT, 'middlewares/socketAuthMiddleware'));
-const roomController = require(path.join(BACKEND_ROOT, 'game/roomController'));
+const { createGameFacade } = require(path.join(BACKEND_ROOT, 'game/GameFacade'));
 const roomHandler = require(path.join(BACKEND_ROOT, 'sockets/roomHandler'));
+
+const roomController = createGameFacade({ observers: [] });
 
 function percentile(sorted, p) {
     if (sorted.length === 0) return 0;
@@ -58,11 +49,7 @@ function summarizeMs(samples) {
 }
 
 function clearAllRoomTimers() {
-    for (const [, room] of roomController.rooms.entries()) {
-        if (room.timerId) clearTimeout(room.timerId);
-        if (room.gcTimerId) clearTimeout(room.gcTimerId);
-    }
-    roomController.rooms.clear();
+    roomController.clearAll();
 }
 
 // ---------------------------------------------------------------------------
@@ -247,7 +234,7 @@ async function benchSocketIO() {
     const io = new Server(server, { cors: { origin: '*' } });
     io.use(socketAuthMiddleware);
     io.on('connection', (socket) => {
-        roomHandler(io, socket);
+        roomHandler(io, socket, roomController);
     });
 
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));

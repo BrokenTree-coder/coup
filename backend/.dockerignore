@@ -9,4 +9,5 @@ Dockerfile
 .dockerignore
 tests
 utils
+scripts
 *.Zone.Identifier

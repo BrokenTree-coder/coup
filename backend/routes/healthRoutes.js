@@ -1,8 +1,6 @@
 const express = require('express');
 const mongoose = require('mongoose');
-const roomController = require('../game/roomController');
-
-const router = express.Router();
+const defaultRoomController = require('../game/roomController');
 
 const DB_STATES = {
     0: 'disconnected',
@@ -11,28 +9,42 @@ const DB_STATES = {
     3: 'disconnecting'
 };
 
-// Liveness: confirma que o processo HTTP está saudável
-router.get('/health', (req, res) => {
-    const dbState = DB_STATES[mongoose.connection.readyState] || 'unknown';
-    return res.status(200).json({
-        success: true,
-        status: 'ok',
-        database: dbState,
-        activeRooms: roomController.rooms.size,
-        uptimeSeconds: Math.floor(process.uptime())
+function createHealthRoutes({
+    roomStore = defaultRoomController.roomStore,
+    getDbReadyState = () => mongoose.connection.readyState
+} = {}) {
+    const router = express.Router();
+
+    // Liveness: confirma que o processo HTTP está saudável
+    router.get('/health', (req, res) => {
+        const readyState = getDbReadyState();
+        const dbState = DB_STATES[readyState] || 'unknown';
+        return res.status(200).json({
+            success: true,
+            status: 'ok',
+            database: dbState,
+            activeRooms: roomStore ? roomStore.size : 0,
+            uptimeSeconds: Math.floor(process.uptime())
+        });
     });
-});
 
-// Readiness: confirma conectividade com o banco de dados
-router.get('/health/ready', (req, res) => {
-    const isConnected = mongoose.connection.readyState === 1;
-    const statusCode = isConnected ? 200 : 503;
+    // Readiness: confirma conectividade com o banco de dados
+    router.get('/health/ready', (req, res) => {
+        const readyState = getDbReadyState();
+        const isConnected = readyState === 1;
+        const statusCode = isConnected ? 200 : 503;
 
-    return res.status(statusCode).json({
-        success: isConnected,
-        status: isConnected ? 'ready' : 'unavailable',
-        database: DB_STATES[mongoose.connection.readyState] || 'unknown'
+        return res.status(statusCode).json({
+            success: isConnected,
+            status: isConnected ? 'ready' : 'unavailable',
+            database: DB_STATES[readyState] || 'unknown'
+        });
     });
-});
 
-module.exports = router;
+    return router;
+}
+
+const defaultRouter = createHealthRoutes();
+defaultRouter.createHealthRoutes = createHealthRoutes;
+
+module.exports = defaultRouter;
